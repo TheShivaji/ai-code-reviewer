@@ -1,7 +1,8 @@
-import { motion } from 'framer-motion'
-import { Sparkles } from 'lucide-react'
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 
-export default function AppLoader() {
+export const AppLoader: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center relative overflow-hidden font-sans">
       {/* Background glow effects */}
@@ -40,5 +41,7 @@ export default function AppLoader() {
         </motion.p>
       </div>
     </div>
-  )
-}
+  );
+};
+
+export default AppLoader;
