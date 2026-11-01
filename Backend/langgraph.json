@@ -1,0 +1,8 @@
+{
+  "node_version": "20",
+  "dependencies": ["."],
+  "graphs": {
+    "code_reviewer": "./src/ai/langgraph.ts:graph"
+  },
+  "env": ".env"
+}

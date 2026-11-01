@@ -1,6 +1,6 @@
 import dotenv from "dotenv"
 dotenv.config()
-import { StateGraph, START, END, Annotation } from "@langchain/langgraph"
+import { StateGraph, START, END, Annotation, MemorySaver } from "@langchain/langgraph"
 import { z } from "zod"
 import { gemini } from "./model.js"
 import { fetchFromURL } from "./fetcher.agent.js"
@@ -11,23 +11,23 @@ import { action_agent } from "./action.agent.js"
 import { traceable } from "langsmith/traceable"
 
 
-
 const stateSchema = Annotation.Root({
-    code: Annotation(),
-    language: Annotation(),
-    source_type: Annotation(),
-    is_diff: Annotation(),
-    security_feedback: Annotation(),
-    bug_feedback: Annotation(),
-    performance_feedback: Annotation(),
-    best_practices_feedback: Annotation(),
-
-    severity: Annotation(),
-    fixed_code: Annotation(),
-    pr_comment: Annotation(),
-    final_review: Annotation(),
+    code: Annotation<string>(),
+    language: Annotation<string>(),
+    source_type: Annotation<string>(),
+    is_diff: Annotation<boolean>(),
+    url: Annotation<string>(),
+    security_feedback: Annotation<string>(),
+    bug_feedback: Annotation<string>(),
+    performance_feedback: Annotation<string>(),
+    best_practices_feedback: Annotation<string>(),
+    severity: Annotation<string>(),
+    fixed_code: Annotation<string>(),
+    pr_comment: Annotation<string>(),
+    final_review: Annotation<string>(),
 })
 
+export type GraphState = typeof stateSchema.State;
 
 const agentIssueSchema = z.object({
     title: z.string().describe("Short title describing the issue"),
@@ -43,8 +43,29 @@ const agentFeedbackSchema = z.object({
 
 const structuredAgentModel = gemini.withStructuredOutput(agentFeedbackSchema)
 
+// 0. Fetcher Node: Pulls code/diff from GitLab / GitHub URL if provided
+const fetcher_node = traceable(
+    async (state: GraphState) => {
+        try {
+            if (state.url) {
+                console.log(`[Fetcher Node] Pulling code from URL: ${state.url}`);
+                const fetched = await fetchFromURL(state.url);
+                return {
+                    code: fetched.code,
+                    is_diff: fetched.isDiff,
+                };
+            }
+            return {};
+        } catch (error) {
+            console.error("[Fetcher Node Error]:", (error as Error).message);
+            return {};
+        }
+    },
+    { name: "fetcher_node", run_type: "tool" }
+);
+
 const bug_detector = traceable(
-    async (state) => {
+    async (state: GraphState) => {
         try {
             const response = await structuredAgentModel.invoke([
                 {
@@ -67,7 +88,7 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze issu
                 bug_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Bug Detector Error:", error.message);
+            console.log("Bug Detector Error:", (error as Error).message);
 
             return {
                 bug_feedback: JSON.stringify({ issues: [], summary: "Bug analysis failed." }),
@@ -77,9 +98,8 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze issu
     { name: "bug_detector", run_type: "chain" }
 );
 
-
 const performance_analyser = traceable(
-    async (state) => {
+    async (state: GraphState) => {
         try {
             const response = await structuredAgentModel.invoke([
                 {
@@ -104,7 +124,7 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze perf
                 performance_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Performance Analyser Error:", error.message);
+            console.log("Performance Analyser Error:", (error as Error).message);
 
             return {
                 performance_feedback: JSON.stringify({ issues: [], summary: "Performance analysis failed." }),
@@ -114,9 +134,8 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze perf
     { name: "performance_analyser", run_type: "chain" }
 );
 
-
 const best_practices_feedback = traceable(
-    async (state) => {
+    async (state: GraphState) => {
         try {
             const response = await structuredAgentModel.invoke([
                 {
@@ -140,7 +159,7 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze best
                 best_practices_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Best Practices Error:", error.message);
+            console.log("Best Practices Error:", (error as Error).message);
 
             return {
                 best_practices_feedback: JSON.stringify({ issues: [], summary: "Best practices analysis failed." }),
@@ -150,9 +169,8 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze best
     { name: "best_practices_agent", run_type: "chain" }
 );
 
-
 const final_reviewer = traceable(
-    async (state) => {
+    async (state: GraphState) => {
         try {
             const response = await gemini.invoke([
                 {
@@ -214,11 +232,12 @@ Explain whether this code is production ready or not.
             `,
                 },
             ]);
+            const content = typeof response.content === "string" ? response.content : JSON.stringify(response.content);
             return {
-                final_review: response.content,
+                final_review: content,
             };
         } catch (error) {
-            console.log("Final Reviewer Error:", error.message);
+            console.log("Final Reviewer Error:", (error as Error).message);
             return {
                 final_review: "Final review failed.",
             };
@@ -226,51 +245,138 @@ Explain whether this code is production ready or not.
     },
     { name: "final_reviewer", run_type: "chain" }
 );
-// Lang graph
-const graph = new StateGraph(stateSchema)
-    .addNode("security_agent", security_agent)
-    .addNode("bug_detector", bug_detector)
-    .addNode("performance_analyser", performance_analyser)
-    .addNode("best_practices_agent", best_practices_feedback)
-    .addNode("decision_layer", decision_layer)
-    .addNode("fix_generator", fix_generator)
-    .addNode("action_agent", action_agent)
-    .addNode("final_reviewer", final_reviewer)
-    // START → parallel agents
-    .addEdge(START, "security_agent")
-    .addEdge(START, "bug_detector")
-    .addEdge(START, "performance_analyser")
-    .addEdge(START, "best_practices_agent")
 
-    // All 4 → decision layer
+
+function routeFromStart(state: GraphState): string[] {
+    if (state.url || ['gitlab_url', 'github_url', 'pr_diff'].includes(state.source_type)) {
+        return ["fetcher_node"];
+    }
+    return ["security_agent", "bug_detector", "performance_analyser", "best_practices_agent"];
+}
+
+
+function shouldRunActionAgent(state: GraphState): "run_action" | "skip_action" {
+    if (state.is_diff || state.source_type !== 'paste') {
+        return "run_action";
+    }
+    return "skip_action";
+}
+function shouldGenerateFixes(state: GraphState): "generate_fixes" | "skip_fixes" {
+    try {
+        const sev: any = typeof state.severity === 'string'
+            ? JSON.parse(state.severity)
+            : state.severity;
+
+        const issueCount = (sev?.critical_count || 0) + (sev?.warning_count || 0);
+
+        if (issueCount > 0) {
+            return "generate_fixes";
+        }
+    } catch (e) {
+
+        return "generate_fixes";
+    }
+
+
+    return "skip_fixes";
+}
+
+
+export const checkpointer = new MemorySaver();
+
+// Lang graph definition
+export const graph = new StateGraph(stateSchema)
+    .addNode("fetcher_node", (state: GraphState) => fetcher_node(state))
+    .addNode("security_agent", security_agent)
+    .addNode("bug_detector", (state: GraphState) => bug_detector(state))
+    .addNode("performance_analyser", (state: GraphState) => performance_analyser(state))
+    .addNode("best_practices_agent", (state: GraphState) => best_practices_feedback(state))
+    .addNode("decision_layer", (state:GraphState) => decision_layer(state))
+    .addNode("fix_generator", (state: GraphState) => fix_generator(state))
+
+    .addNode("action_agent", (state:GraphState) =>
+    action_agent(state))
+    .addNode("final_reviewer", (state: GraphState) => final_reviewer(state))
+
+
+    .addConditionalEdges(
+        START,
+        routeFromStart,
+        ["fetcher_node", "security_agent", "bug_detector", "performance_analyser", "best_practices_agent"]
+    )
+
+
+    .addEdge("fetcher_node", "security_agent")
+    .addEdge("fetcher_node", "bug_detector")
+    .addEdge("fetcher_node", "performance_analyser")
+    .addEdge("fetcher_node", "best_practices_agent")
+
+
     .addEdge("security_agent", "decision_layer")
     .addEdge("bug_detector", "decision_layer")
     .addEdge("performance_analyser", "decision_layer")
     .addEdge("best_practices_agent", "decision_layer")
 
-    // decision → fix generator
-    .addEdge("decision_layer", "fix_generator")
+    // 4. Decision Layer → Fix Generator (Suggested fixes banega)
 
-    // fix generator → action agent
-    .addEdge("fix_generator", "action_agent")
+    .addConditionalEdges(
+        "decision_layer",
+        shouldGenerateFixes,
+        {
+            generate_fixes: "fix_generator", skip_fixes: "final_reviewer"
+        }
+    )
 
-    // action agent → final reviewer
+    .addConditionalEdges(
+        "fix_generator",
+        shouldRunActionAgent,
+        {
+            run_action: "action_agent",
+            skip_action: "final_reviewer",
+        }
+    )
+
+    // 6. Action Agent → Final Reviewer
     .addEdge("action_agent", "final_reviewer")
 
-    // final → END
+    // 7. Final Reviewer → END
     .addEdge("final_reviewer", END)
-    .compile()
+    .compile({
+        checkpointer,
+        interruptBefore: ["action_agent"]
+    })
 
 const _reviewCodePipeline = traceable(
-    async (code, language, sourceType = 'paste', isDiff = false) => {
-        console.log("Invoking graph with input:", { code, language, sourceType, isDiff });
+    async (
+        code: string,
+        language: string,
+        sourceType: string = 'paste',
+        isDiff: boolean = false,
+        url: string = '',
+        threadId: string = ''
+    ) => {
+        const finalThreadId = threadId || `thread_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+        console.log("Invoking graph with input:", { code, language, sourceType, isDiff, url, threadId: finalThreadId });
+
+        const config = { configurable: { thread_id: finalThreadId } };
         const result = await graph.invoke({
             code,
             language,
             source_type: sourceType,
-            is_diff: isDiff
-        })
-        console.log("Graph invoke returned:", result);
+            is_diff: isDiff,
+            url,
+            security_feedback: "",
+            bug_feedback: "",
+            performance_feedback: "",
+            best_practices_feedback: "",
+            severity: "",
+            fixed_code: "",
+            pr_comment: "",
+            final_review: ""
+        }, config);
+
+        const stateSnapshot = await graph.getState(config);
+        const isInterrupted = Array.isArray(stateSnapshot.next) && stateSnapshot.next.includes("action_agent");
 
         return {
             security_feedback: result.security_feedback,
@@ -281,13 +387,46 @@ const _reviewCodePipeline = traceable(
             fixed_code: result.fixed_code,
             pr_comment: result.pr_comment,
             final_review: result.final_review,
-        }
+            thread_id: finalThreadId,
+            is_interrupted: isInterrupted,
+            pending_action: isInterrupted ? "action_agent" : null
+        };
     },
     {
         name: "AI Code Reviewer Pipeline",
         run_type: "chain",
         tags: ["langgraph", "code-review"],
     }
-)
+);
 
-export const reviewCode = _reviewCodePipeline
+export const resumeReview = traceable(
+    async (threadId: string, approve: boolean = true) => {
+        const config = { configurable: { thread_id: threadId } };
+        if (!approve) {
+            await graph.updateState(config, {
+                pr_comment: "PR review comment posting was skipped by user."
+            });
+        }
+        const result = await graph.invoke(null, config);
+        return {
+            security_feedback: result.security_feedback,
+            bug_feedback: result.bug_feedback,
+            performance_feedback: result.performance_feedback,
+            best_practices_feedback: result.best_practices_feedback,
+            severity: result.severity,
+            fixed_code: result.fixed_code,
+            pr_comment: result.pr_comment,
+            final_review: result.final_review,
+            thread_id: threadId,
+            is_interrupted: false,
+            pending_action: null
+        };
+    },
+    {
+        name: "Resume Review Pipeline",
+        run_type: "chain",
+        tags: ["langgraph", "resume"],
+    }
+);
+
+export const reviewCode = _reviewCodePipeline;

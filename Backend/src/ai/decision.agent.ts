@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { gemini } from "./model.js"
 import { traceable } from "langsmith/traceable"
+import { GraphState } from "./langgraph.js"
 
 const decisionSchema = z.object({
     severity: z.enum(["Critical", "Warning", "Low"]),
@@ -12,7 +13,7 @@ const decisionSchema = z.object({
 const stuturedModel = gemini.withStructuredOutput(decisionSchema)
 
 export const decision_layer = traceable(
-    async (state) => {
+    async (state: GraphState) => {
         try {
             const response = await stuturedModel.invoke([
                 {
@@ -33,7 +34,7 @@ Best Practices: ${state.best_practices_feedback}
             return {severity : response}
 
         } catch (error) {
-            console.log("Decision Layer Error:", error.message)
+            console.log("Decision Layer Error:", (error as Error).message)
             return { severity: { severity: "Warning", critical_count: 0, warning_count: 0, low_count: 0 } }
         }
     },

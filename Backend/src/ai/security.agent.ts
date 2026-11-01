@@ -32,11 +32,11 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze issu
         }
       ])
 
-      return { security_feedback: JSON.stringify(response) }
+      return { security_feedback: response }
 
     } catch (error) {
-      console.log("Security Agent Error:", error.message)
-      return { security_feedback: JSON.stringify({ issues: [], score: 10, summary: "Security analysis failed." }) }
+      console.log("Security Agent Error:", (error as Error).message)
+      return { security_feedback: { issues: [], score: 10, summary: "Security analysis failed." } }
     }
   },
   { name: "security_agent", run_type: "chain" }
