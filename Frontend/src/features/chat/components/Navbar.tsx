@@ -1,26 +1,28 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { useDispatch } from 'react-redux'
-import { motion } from 'framer-motion'
-import { Code2, History, LogOut, Plus } from 'lucide-react'
-import { useAuth } from '../../auth/hook/useAuth.js'
-import { clearReview } from '../reviewSlice.js'
+import React from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { motion } from 'framer-motion';
+import { Code2, History, LogOut, Plus } from 'lucide-react';
+import { useAuth } from '../../auth/hook/useAuth.ts';
+import { clearReview } from '../reviewSlice.ts';
+import type { AppDispatch } from '../../../app/app.store.ts';
 
-export default function Navbar() {
-    const dispatch = useDispatch()
-    const navigate = useNavigate()
-    const location = useLocation()
-    const { user, handleLogout: logoutUser } = useAuth()
+export const Navbar: React.FC = () => {
+    const dispatch: AppDispatch = useDispatch();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { user, handleLogout: logoutUser } = useAuth();
 
     const handleLogout = async () => {
         try {
-            await logoutUser()
-            navigate('/login')
+            await logoutUser();
+            navigate('/login');
         } catch (error) {
-            console.error('Logout failed:', error)
+            console.error('Logout failed:', error);
         }
-    }
+    };
 
-    const isActive = (path) => location.pathname === path
+    const isActive = (path: string) => location.pathname === path;
 
     return (
         <nav className='sticky top-0 z-50 border-b border-white/[0.06] bg-[#0a0a0a]/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between'>
@@ -48,6 +50,7 @@ export default function Navbar() {
                 <Link to='/history'>
                     <motion.button
                         whileTap={{ scale: 0.95 }}
+                        onClick={() => {}}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] transition-colors cursor-pointer ${
                             isActive('/history') 
                             ? 'text-white bg-white/10' 
@@ -61,7 +64,9 @@ export default function Navbar() {
 
                 <div className='w-px h-4 bg-white/10 mx-1' />
 
-                <span className='text-white/30 text-[12px] px-2'>{user?.name || user}</span>
+                <span className='text-white/30 text-[12px] px-2'>
+                    {user?.name || (typeof user === 'string' ? user : '')}
+                </span>
 
                 <motion.button
                     whileTap={{ scale: 0.95 }}
@@ -72,5 +77,7 @@ export default function Navbar() {
                 </motion.button>
             </div>
         </nav>
-    )
-}
+    );
+};
+
+export default Navbar;

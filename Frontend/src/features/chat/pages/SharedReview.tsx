@@ -1,45 +1,47 @@
-import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Code2, Sparkles, ArrowRight, AlertCircle } from 'lucide-react'
-import { getSharedReview as getSharedReviewAPI } from '../services/api.js'
-import { ReviewResult } from '../components/ReviewResult.jsx'
+import React, { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Code2, Sparkles, ArrowRight, AlertCircle } from 'lucide-react';
+import { getSharedReview as getSharedReviewAPI } from '../services/api.ts';
+import { ReviewResult } from '../components/ReviewResult.tsx';
+import type { ReviewResult as ReviewResultType } from '../../../types';
 
-export function SharedReview() {
-  const { shareToken } = useParams()
-  const [review, setReview] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+export const SharedReview: React.FC = () => {
+  const { shareToken } = useParams<{ shareToken: string }>();
+  const [review, setReview] = useState<ReviewResultType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchSharedReview = async () => {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
       try {
-        const res = await getSharedReviewAPI(shareToken)
-        if (res.success) {
-          setReview(res.review)
+        if (!shareToken) return;
+        const res = await getSharedReviewAPI(shareToken);
+        if (res.success && res.review) {
+          setReview(res.review);
         } else {
-          setError(res.message || 'Review not found.')
+          setError(res.message || 'Review not found.');
         }
-      } catch (err) {
-        console.error(err)
+      } catch (err: any) {
+        console.error(err);
         setError(
-          err.response?.data?.message || 'Failed to retrieve the shared review.'
-        )
+          err?.response?.data?.message || 'Failed to retrieve the shared review.'
+        );
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
     if (shareToken) {
-      fetchSharedReview()
+      fetchSharedReview();
     }
-  }, [shareToken])
+  }, [shareToken]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative overflow-x-hidden">
-      {/* Shared Navbar (No user session controls, call-to-action instead) */}
+      {/* Shared Navbar */}
       <nav className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#0a0a0a]/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
           <Code2 size={18} className="text-purple-400" />
@@ -111,5 +113,7 @@ export function SharedReview() {
         )}
       </main>
     </div>
-  )
-}
+  );
+};
+
+export default SharedReview;
