@@ -1,22 +1,26 @@
 import { useDispatch, useSelector } from "react-redux";
 import { useCallback } from "react";
-import { setUser, setError, setLoading } from "../states/auth.slice";
+import { setUser, setError, setLoading } from "../states/auth.slice.ts";
 import {
     getCurrentUser,
     login as loginApi,
     register as registerApi,
     logout as logoutApi
-} from "../service/auth.api";
-import { getAuthErrorMessage } from "../utils/getAuthErrorMessage";
+} from "../service/auth.api.ts";
+import { getAuthErrorMessage } from "../utils/getAuthErrorMessage.ts";
 import toast from "react-hot-toast";
 import axios from "axios";
+import type { RootState, AppDispatch } from "../../../app/app.store.ts";
+import type { User, AuthResponse } from "../../../types";
 
 export const useAuth = () => {
-    const dispatch = useDispatch();
-    const { user, isLoading, error } = useSelector((state) => state.auth);
+    const dispatch: AppDispatch = useDispatch();
+    const { user, isLoading, error } = useSelector((state: RootState) => state.auth);
 
-    const handleAuthSuccess = (data) => {
-        dispatch(setUser(data.user));
+    const handleAuthSuccess = (data: AuthResponse) => {
+        if (data.user) {
+            dispatch(setUser(data.user));
+        }
         if (data.message) {
             toast.success(data.message);
         } else {
@@ -24,13 +28,13 @@ export const useAuth = () => {
         }
     };
 
-    const handleAuthError = (error) => {
-        const errorMsg = getAuthErrorMessage(error);
+    const handleAuthError = (err: unknown) => {
+        const errorMsg = getAuthErrorMessage(err);
         dispatch(setError(errorMsg));
         toast.error(errorMsg);
     };
 
-    const handleSignup = async (name, email, password) => {
+    const handleSignup = async (name: string, email: string, password: string): Promise<User | undefined> => {
         dispatch(setLoading(true));
         dispatch(setError(null));
 
@@ -48,7 +52,7 @@ export const useAuth = () => {
         }
     };
 
-    const handleLogin = async (email, password) => {
+    const handleLogin = async (email: string, password: string): Promise<User | undefined> => {
         dispatch(setLoading(true));
         dispatch(setError(null));
 
@@ -66,30 +70,29 @@ export const useAuth = () => {
         }
     };
 
-    const handleGetCurrentUser = useCallback(async () => {
+    const handleGetCurrentUser = useCallback(async (): Promise<User | undefined> => {
         dispatch(setLoading(true));
         dispatch(setError(null));
 
         try {
             const res = await getCurrentUser();
-            if (res?.success) {
+            if (res?.success && res.user) {
                 dispatch(setUser(res.user));
                 return res.user;
             }
         } catch (error) {
             if (axios.isAxiosError(error) && error.response?.status === 401) {
-                // Expected, no toast
+                // Expected when user not logged in, no toast
                 dispatch(setUser(null));
                 return;
             }
             handleAuthError(error);
         } finally {
-            ;
             dispatch(setLoading(false));
         }
     }, [dispatch]);
 
-    const handleLogout = async () => {
+    const handleLogout = async (): Promise<void> => {
         dispatch(setLoading(true));
         try {
             await logoutApi();
