@@ -1,0 +1,42 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String   @unique @db.VarChar(100)
+  password  String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+  reviews   Review[]
+
+  @@map("users")
+}
+
+model Review {
+  id                   Int      @id @default(autoincrement())
+  userId               Int?     @map("user_id")
+  code                 String   @db.Text
+  language             String   @db.VarChar(100)
+  sourceType           String?  @default("paste") @map("source_type") @db.VarChar(50)
+  bugFeedback          String?  @map("bug_feedback") @db.Text
+  performanceFeedback  String?  @map("performance_feedback") @db.Text
+  bestPracticeFeedback String?  @map("best_practice_feedback") @db.Text
+  securityFeedback     String?  @map("security_feedback") @db.Text
+  severity             Json?
+  fixedCode            String?  @map("fixed_code") @db.Text
+  prComment            String?  @map("pr_comment") @db.Text
+  finalSummary         String?  @map("final_summary") @db.Text
+  score                Int?
+  shareToken           String?  @unique @map("share_token") @db.VarChar(255)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
