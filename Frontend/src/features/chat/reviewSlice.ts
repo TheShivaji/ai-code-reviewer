@@ -20,6 +20,7 @@ const reviewSlice = createSlice({
     clearReview: (state) => {
       state.currentReview = null;
       state.activeTab = 'final';
+      state.error = null;
     },
     setHistory: (state, action: PayloadAction<ReviewResult[]>) => {
       state.history = action.payload;

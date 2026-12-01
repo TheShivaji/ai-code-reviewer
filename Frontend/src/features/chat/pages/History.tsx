@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  History as HistoryIcon, ArrowRight, Calendar,
-  AlertCircle, Code2, TrendingUp, Filter,
+  AlertCircle, Code2,
 } from 'lucide-react';
 import { getReviews as getReviewsAPI, getScoreHistory as getScoreHistoryAPI } from '../services/api.ts';
 import { setHistory, setScoreHistory, setCurrentReview, setLoading, setError } from '../reviewSlice.ts';
@@ -13,7 +11,7 @@ import type { ReviewResult } from '../../../types';
 
 function getScore(item: any): number | null {
   const s = item?.score;
-  if (!s) return null;
+  if (s == null) return null;
   if (typeof s === 'number') return s;
   if (typeof s === 'object' && s.overall != null) return s.overall;
   return null;
@@ -44,6 +42,7 @@ export const History: React.FC = () => {
   const navigate  = useNavigate();
   const { history, scoreHistory, isLoading, error } = useSelector((s: RootState) => s.review);
   const [activeFilter, setActiveFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -81,189 +80,13 @@ export const History: React.FC = () => {
     .map((s) => getScore(s))
     .filter((v): v is number => v != null);
 
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--surface-base)', padding: '2rem 1.5rem' }}>
-      <div style={{ maxWidth: '860px', margin: '0 auto', width: '100%' }}>
-        {/* Page header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
-          <div>
-            <h1 style={{
-              fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)',
-              letterSpacing: '-0.025em', display: 'flex', alignItems: 'center', gap: '0.625rem',
-            }}>
-              <HistoryIcon size={22} color="var(--accent-400)" />
-              Review History
-            </h1>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.375rem' }}>
-              Browse and re-inspect your past AI code reviews
-            </p>
-          </div>
-
-          {/* Score trend pill */}
-          {trendData.length >= 2 && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              padding: '0.5rem 0.875rem',
-              background: 'var(--surface-overlay)',
-              border: '1px solid var(--border-default)',
-              borderRadius: 'var(--radius-md)',
-            }}>
-              <TrendingUp size={14} color="var(--accent-400)" />
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Avg score:{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>
-                  {(trendData.reduce((a, b) => a + b, 0) / trendData.length).toFixed(1)}
-                </strong>
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Loading */}
-        {isLoading && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.625rem', padding: '4rem 0', color: 'var(--text-muted)' }}>
-            <div className="spinner" />
-            <span style={{ fontSize: '0.875rem' }}>Loading history…</span>
-          </div>
-        )}
-
-        {/* Error */}
-        {!isLoading && error && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '0.625rem',
-            padding: '1rem', borderRadius: 'var(--radius-md)',
-            background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
-            color: '#f87171', fontSize: '0.875rem',
-          }}>
-            <AlertCircle size={16} />
-            {error}
-          </div>
-        )}
-
-        {/* Content */}
-        {!isLoading && !error && (
-          <>
-            {/* Language filter */}
-            {history.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-                <Filter size={13} color="var(--text-muted)" />
-                {languages.map((lang) => (
-                  <button
-                    key={lang}
-                    onClick={() => setActiveFilter(lang)}
-                    style={{
-                      padding: '0.3rem 0.75rem',
-                      borderRadius: '9999px',
-                      border: activeFilter === lang ? '1px solid var(--border-accent)' : '1px solid var(--border-default)',
-                      background: activeFilter === lang ? 'var(--accent-glow)' : 'var(--surface-overlay)',
-                      color: activeFilter === lang ? 'var(--accent-400)' : 'var(--text-muted)',
-                      fontSize: '0.775rem', fontWeight: 600,
-                      cursor: 'pointer', transition: 'all var(--transition-fast)',
-                      textTransform: lang === 'all' ? 'none' : 'capitalize',
-                    }}
-                  >
-                    {lang === 'all' ? 'All' : lang}
-                  </button>
-                ))}
-                {activeFilter !== 'all' && (
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {filteredItems.length} result{filteredItems.length !== 1 ? 's' : ''}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Empty state */}
-            {filteredItems.length === 0 && (
-              <div className="empty-state">
-                <Code2 size={40} style={{ opacity: 0.25 }} />
-                <p className="empty-state-title">No reviews yet</p>
-                <p className="empty-state-desc">
-                  {activeFilter === 'all'
-                    ? 'Run your first code review from the Analyze page.'
-                    : `No reviews for ${activeFilter}.`}
-                </p>
-                <button
-                  onClick={() => navigate('/dashboard')}
-                  className="btn btn-primary"
-                  style={{ marginTop: '0.5rem' }}
-                >
-                  <ArrowRight size={15} />
-                  Analyze Code
-                </button>
-              </div>
-            )}
-
-            {/* Review cards */}
-            <AnimatePresence>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {filteredItems.map((item, i) => {
-                  const score   = getScore(item);
-                  const dateStr = item.createdAt || item.created_at;
-                  const date    = dateStr ? new Date(dateStr).toLocaleDateString('en-US', {
-                    month: 'short', day: 'numeric', year: 'numeric',
-                  }) : null;
-                  const summary = item.final_summary || item.final_review || item.finalSummary || item.executiveSummary || '';
-
-                  return (
-                    <motion.div
-                      key={item.id || i}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, delay: i * 0.04 }}
-                      className="glass-card"
-                      style={{ padding: '1.125rem 1.25rem', cursor: 'pointer' }}
-                      onClick={() => handleViewReview(item)}
-                      whileHover={{ borderColor: 'var(--border-strong)' }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap', marginBottom: '0.375rem' }}>
-                            {item.language && (
-                              <span style={{
-                                fontSize: '0.725rem', fontWeight: 600,
-                                color: 'var(--accent-400)',
-                                background: 'var(--accent-glow)',
-                                border: '1px solid var(--border-accent)',
-                                borderRadius: '9999px', padding: '0.1rem 0.5rem',
-                                textTransform: 'capitalize',
-                              }}>
-                                {item.language}
-                              </span>
-                            )}
-                            {date && (
-                              <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                <Calendar size={11} />
-                                {date}
-                              </span>
-                            )}
-                          </div>
-                          {summary && (
-                            <p style={{
-                              fontSize: '0.8125rem', color: 'var(--text-secondary)',
-                              lineHeight: 1.5, overflow: 'hidden',
-                              display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                            }}>
-                              {summary.replace(/#+\s/g, '').substring(0, 180)}
-                            </p>
-                          )}
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-                          <ScorePill score={score} />
-                          <ArrowRight size={14} color="var(--text-muted)" />
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </AnimatePresence>
-          </>
-        )}
-      </div>
-    </div>
-  );
+  const visibleItems = filteredItems.filter(item => [item.language, item.code, item.final_summary, item.finalSummary].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()));
+  return <div className="workspace-page history-page">
+    <div className="page-heading compact"><div><div className="eyebrow">YOUR REVIEW LIBRARY</div><h1>A better codebase.<br/><span>One review at a time.</span></h1><p>Every insight, every improvement. Pick up where you left off.</p></div><button className="btn btn-primary" onClick={()=>{dispatch(setCurrentReview(null));navigate('/dashboard');}}><Code2 size={16}/>New review</button></div>
+    <div className="stats-grid"><div><span>Total reviews</span><strong>{isLoading?'—':history.length}<small>reviews</small></strong><p>Your growing body of work</p></div><div><span>Average score</span><strong>{trendData.length?(trendData.reduce((a,b)=>a+b,0)/trendData.length).toFixed(1):'—'}<small>/ 10</small></strong><p>Across recent scored reviews</p></div><div><span>Languages explored</span><strong>{isLoading?'—':languages.length-1}<small>languages</small></strong><p>A perspective for every stack</p></div></div>
+    <section className="history-library"><div className="library-toolbar"><h2>All reviews <span className="count-label">{history.length}</span></h2><input className="input search-input" aria-label="Search reviews" placeholder="Search code or language…" value={search} onChange={e=>setSearch(e.target.value)}/><select className="language-select" aria-label="Filter by language" value={activeFilter} onChange={e=>setActiveFilter(e.target.value)}>{languages.map(l=><option key={l} value={l}>{l==='all'?'All languages':l}</option>)}</select></div>
+    {isLoading?<div className="empty-state" role="status"><div className="spinner"/>Loading your reviews…</div>:error?<div className="error-banner" role="alert"><AlertCircle size={16}/>{error}</div>:visibleItems.length===0?<div className="library-empty"><div className="empty-art" aria-hidden="true"><div/><div/><div><Code2 size={28}/><span/><span/></div></div><span className="eyebrow">{history.length?'NO MATCHES':'A CLEAN SLATE'}</span><h2>{history.length?'No reviews found.':'Your next improvement starts here.'}</h2><p>{history.length?'Try another search or language filter.':'Run your first review to turn a few lines of code into meaningful insights.'}</p>{history.length?<button className="btn btn-secondary" onClick={()=>{setSearch('');setActiveFilter('all');}}>Clear filters</button>:<button className="btn btn-primary" onClick={()=>{dispatch(setCurrentReview(null));navigate('/dashboard');}}>Create your first review</button>}</div>:<div className="review-list">{visibleItems.map((item,i)=>{const date=item.createdAt||item.created_at;const summary=item.final_summary||item.final_review||item.finalSummary||item.executiveSummary||'Open this review to explore the findings and suggested fixes.';return <button className="review-row" key={item.id||i} onClick={()=>handleViewReview(item)}><span className="review-file-icon"><Code2 size={20}/></span><span className="review-row-content"><strong>{item.language || 'Code'} review <span>#{item.id || i+1}</span></strong><span>{summary.replace(/[#*`]/g,'').slice(0,155)}</span></span><span className="review-date">{date?new Date(date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'}</span><ScorePill score={getScore(item)}/></button>})}</div>}
+    </section><footer className="workspace-footer"><span>Small improvements. Lasting impact.</span><span>AI insights · Human judgment</span></footer>
+  </div>;
 };
-
 export default History;

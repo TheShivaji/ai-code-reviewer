@@ -1,3 +1,4 @@
+import { AuthStory } from "../../../components/AuthStory.tsx";
 import React, { useState, useEffect, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,7 +27,7 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div className="auth-page">
+    <div className="auth-page"><AuthStory />
       {/* Background glow */}
       <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
         <div style={{
@@ -40,7 +41,7 @@ export const Register: React.FC = () => {
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-        style={{ width: '100%', maxWidth: 420, position: 'relative', zIndex: 1 }}
+        className="auth-form-side" style={{ width: '100%', maxWidth: 420, position: 'relative', zIndex: 1 }}
       >
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
