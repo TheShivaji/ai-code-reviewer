@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node start.mjs"
+    "start": "node dist/src/server.js"
   },
   "dependencies": {
     "@langchain/google-genai": "^2.1.31",
@@ -25,7 +25,6 @@
     "langsmith": "^0.11.0",
     "pg": "^8.21.0",
     "pool": "^0.4.1",
-    "tsx": "^4.23.15",
     "uuid": "^14.0.0",
     "zod": "^4.4.3"
   },
@@ -40,6 +39,7 @@
     "@types/pg": "^8.23.1",
     "@types/uuid": "^10.0.0",
     "prisma": "7.10.1",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }
