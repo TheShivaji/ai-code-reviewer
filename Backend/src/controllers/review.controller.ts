@@ -1,3 +1,4 @@
+import { reviewErrorResponse } from "../utils/reviewError.js";
 import prisma from '../db/prisma.js';
 import { reviewCode, resumeReview } from '../ai/langgraph.js';
 import { detectLanguage } from '../utils/detectlanguage.js';
@@ -124,8 +125,9 @@ export const createReview = async (req: AuthRequest, res: Response) => {
             }
         });
     } catch (error) {
-        console.log("Error in createReview", (error as Error).message);
-        return res.status(500).json({ message: (error as Error).message });
+        console.log("Error in createReview", (error as Error | null)?.message);
+        const failure = reviewErrorResponse(error);
+        return res.status(failure.status).json(failure.body);
     }
 };
 
@@ -161,8 +163,9 @@ export const resumeActionReview = async (req: AuthRequest, res: Response) => {
             review: updatedReview ? formatReview(updatedReview) : formatReview(result)
         });
     } catch (error) {
-        console.log("Error in resumeActionReview:", (error as Error).message);
-        return res.status(500).json({ success: false, message: (error as Error).message });
+        console.log("Error in resumeActionReview:", (error as Error | null)?.message);
+        const failure = reviewErrorResponse(error);
+        return res.status(failure.status).json(failure.body);
     }
 };
 
@@ -183,8 +186,9 @@ export const getReviews = async (req: AuthRequest, res: Response) => {
             reviews: reviews.map(formatReview)
         });
     } catch (error) {
-        console.log("Error in getReviews", (error as Error).message);
-        return res.status(500).json({ message: (error as Error).message });
+        console.log("Error in getReviews", (error as Error | null)?.message);
+        const failure = reviewErrorResponse(error);
+        return res.status(failure.status).json(failure.body);
     }
 };
 
@@ -215,8 +219,9 @@ export const getScoreHistory = async (req: AuthRequest, res: Response) => {
             }))
         });
     } catch (error) {
-        console.log("Error in getScoreHistory", (error as Error).message);
-        return res.status(500).json({ message: (error as Error).message });
+        console.log("Error in getScoreHistory", (error as Error | null)?.message);
+        const failure = reviewErrorResponse(error);
+        return res.status(failure.status).json(failure.body);
     }
 };
 
@@ -236,7 +241,8 @@ export const getSharedReview = async (req: Request, res: Response) => {
             review: formatReview(review)
         });
     } catch (error) {
-        console.log("Error in getSharedReview", (error as Error).message);
-        return res.status(500).json({ message: (error as Error).message });
+        console.log("Error in getSharedReview", (error as Error | null)?.message);
+        const failure = reviewErrorResponse(error);
+        return res.status(failure.status).json(failure.body);
     }
 };

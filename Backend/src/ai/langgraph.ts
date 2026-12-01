@@ -1,3 +1,4 @@
+import { reviewStageError } from "../utils/reviewError.js";
 import dotenv from "dotenv"
 dotenv.config()
 import { StateGraph, START, END, Annotation, MemorySaver } from "@langchain/langgraph"
@@ -57,8 +58,8 @@ const fetcher_node = traceable(
             }
             return {};
         } catch (error) {
-            console.error("[Fetcher Node Error]:", (error as Error).message);
-            return {};
+            console.error("[Fetcher Node Error]:", (error as Error | null)?.message);
+            throw reviewStageError("Source fetch", error);
         }
     },
     { name: "fetcher_node", run_type: "tool" }
@@ -88,11 +89,9 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze issu
                 bug_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Bug Detector Error:", (error as Error).message);
+            console.log("Bug Detector Error:", (error as Error | null)?.message);
 
-            return {
-                bug_feedback: JSON.stringify({ issues: [], summary: "Bug analysis failed." }),
-            };
+            throw reviewStageError("Bug analysis", error);
         }
     },
     { name: "bug_detector", run_type: "chain" }
@@ -124,11 +123,9 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze perf
                 performance_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Performance Analyser Error:", (error as Error).message);
+            console.log("Performance Analyser Error:", (error as Error | null)?.message);
 
-            return {
-                performance_feedback: JSON.stringify({ issues: [], summary: "Performance analysis failed." }),
-            };
+            throw reviewStageError("Performance analysis", error);
         }
     },
     { name: "performance_analyser", run_type: "chain" }
@@ -159,11 +156,9 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze best
                 best_practices_feedback: JSON.stringify(response),
             };
         } catch (error) {
-            console.log("Best Practices Error:", (error as Error).message);
+            console.log("Best Practices Error:", (error as Error | null)?.message);
 
-            return {
-                best_practices_feedback: JSON.stringify({ issues: [], summary: "Best practices analysis failed." }),
-            };
+            throw reviewStageError("Best practices analysis", error);
         }
     },
     { name: "best_practices_agent", run_type: "chain" }
@@ -237,10 +232,8 @@ Explain whether this code is production ready or not.
                 final_review: content,
             };
         } catch (error) {
-            console.log("Final Reviewer Error:", (error as Error).message);
-            return {
-                final_review: "Final review failed.",
-            };
+            console.log("Final Reviewer Error:", (error as Error | null)?.message);
+            throw reviewStageError("Final review", error);
         }
     },
     { name: "final_reviewer", run_type: "chain" }

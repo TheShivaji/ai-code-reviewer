@@ -1,3 +1,4 @@
+import { reviewStageError } from "../utils/reviewError.js";
 import { z } from "zod"
 import { gemini } from "./model.js"
 import { traceable } from "langsmith/traceable"
@@ -32,11 +33,11 @@ ${state.is_diff ? "CRITICAL: The input is a Git diff. You MUST ONLY analyze issu
         }
       ])
 
-      return { security_feedback: response }
+      return { security_feedback: JSON.stringify(response) }
 
     } catch (error) {
-      console.log("Security Agent Error:", (error as Error).message)
-      return { security_feedback: { issues: [], score: 10, summary: "Security analysis failed." } }
+      console.log("Security Agent Error:", (error as Error | null)?.message)
+      throw reviewStageError("Security analysis", error);
     }
   },
   { name: "security_agent", run_type: "chain" }

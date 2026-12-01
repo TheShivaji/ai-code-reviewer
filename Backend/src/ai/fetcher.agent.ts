@@ -1,3 +1,4 @@
+import { ReviewError, reviewStageError } from "../utils/reviewError.js";
 import axios from 'axios';
 import { traceable } from 'langsmith/traceable';
 
@@ -56,11 +57,11 @@ export const fetchFromURL = traceable(
         }
       }
 
-      throw new Error('Invalid URL format');
+      throw new ReviewError('Invalid URL format. Use a supported GitHub file, pull request, or GitLab merge request URL.', 400);
 
     } catch (error: any) {
-      console.error(`[Fetcher] Error details:`, error.response ? { status: error.response.status, data: error.response.data } : error.message);
-      throw new Error(`Fetch failed: ${error.message}`);
+      console.error(`[Fetcher] Error details:`, error?.response ? { status: error.response.status } : error?.message);
+      throw reviewStageError("Source fetch", error);
     }
   },
   { name: "fetchFromURL", run_type: "tool" }
@@ -70,7 +71,7 @@ export const postGitLabComment = traceable(
   async (mrUrl: string, comment: string): Promise<void> => {
     try {
       const parts = mrUrl.match(/gitlab\.com\/(.+?)\/-\/merge_requests\/(\d+)/);
-      if (!parts) throw new Error('Invalid GitLab MR URL');
+      if (!parts) throw new ReviewError('Invalid GitLab MR URL', 400);
 
       const [, projectPath, mrId] = parts;
       const encodedPath = encodeURIComponent(projectPath);
@@ -82,7 +83,8 @@ export const postGitLabComment = traceable(
       );
       console.log('✅ GitLab comment posted!');
     } catch (error: any) {
-      console.log('GitLab comment failed:', error.message);
+      console.log('GitLab comment failed:', error?.message);
+      throw reviewStageError('GitLab comment publishing', error);
     }
   },
   { name: "postGitLabComment", run_type: "tool" }

@@ -1,3 +1,4 @@
+import { reviewStageError } from "../utils/reviewError.js";
 import { GraphState } from "./langgraph.js"
 import { gemini } from "./model.js"
 import { traceable } from "langsmith/traceable"
@@ -53,7 +54,7 @@ Performance Issues: ${state.performance_feedback}
             return { fixed_code: codeContent }
 
         } catch (error) {
-            console.log("Fix Generator Error:", (error as Error).message);
-            return { fixed_code: "Fix generation failed." };
+            console.log("Fix Generator Error:", (error as Error | null)?.message);
+            throw reviewStageError("Fix generation", error);
         }
     }, { name: "fix_generator", run_type: "chain" })

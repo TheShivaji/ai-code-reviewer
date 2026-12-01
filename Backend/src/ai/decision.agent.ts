@@ -1,3 +1,4 @@
+import { reviewStageError } from "../utils/reviewError.js";
 import { z } from "zod"
 import { gemini } from "./model.js"
 import { traceable } from "langsmith/traceable"
@@ -34,8 +35,8 @@ Best Practices: ${state.best_practices_feedback}
             return {severity : response}
 
         } catch (error) {
-            console.log("Decision Layer Error:", (error as Error).message)
-            return { severity: { severity: "Warning", critical_count: 0, warning_count: 0, low_count: 0 } }
+            console.log("Decision Layer Error:", (error as Error | null)?.message)
+            throw reviewStageError("Severity analysis", error);
         }
     },
     { name: "decision_layer", run_type: "chain" }

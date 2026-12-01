@@ -1,3 +1,4 @@
+import { reviewStageError } from "../utils/reviewError.js";
 import { gemini } from "./model.js"
 import { traceable } from "langsmith/traceable"
 import type { GraphState } from "./langgraph.js"
@@ -50,8 +51,8 @@ ${state.fixed_code || "No code changes suggested."}
             return { pr_comment: finalPrComment };
 
         } catch (error) {
-            console.log("Action Agent Error:", (error as Error).message);
-            return { pr_comment: "Failed to generate PR comment." };
+            console.log("Action Agent Error:", (error as Error | null)?.message);
+            throw reviewStageError("PR comment generation", error);
         }
     },
     { name: "action_agent", run_type: "chain" }

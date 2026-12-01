@@ -41,7 +41,9 @@ app.use(express.json());
 app.use(cookieParser());
 
 
-
+app.use('/api/health', (req, res) => {
+    res.status(200).json({ message: "ok" });
+})
 app.use('/api/auth', authRouter)
 app.use('/api/review', reviewRouter)
 
