@@ -48,6 +48,6 @@ export const logout = async (): Promise<{ success: boolean; message?: string }> 
 };
 
 export const getCurrentUser = async (): Promise<AuthResponse> => {
-  const response = await api.get<AuthResponse>('/auth/user');
+  const response = await api.get<AuthResponse>('/auth/user', { timeout: 30000 });
   return response.data;
 };

@@ -1,9 +1,10 @@
+import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import { Login } from "../features/auth/pages/Login.tsx";
-import { Register } from "../features/auth/pages/Register.tsx";
+const Login = lazy(() => import("../features/auth/pages/Login.tsx"));
+const Register = lazy(() => import("../features/auth/pages/Register.tsx"));
 import { Dashboard } from "../features/chat/pages/Dashboard.tsx";
-import { History } from "../features/chat/pages/History.tsx";
-import { SharedReview } from "../features/chat/pages/SharedReview.tsx";
+const History = lazy(() => import("../features/chat/pages/History.tsx"));
+const SharedReview = lazy(() => import("../features/chat/pages/SharedReview.tsx"));
 import { ProtectedRoute } from "../features/auth/components/Protected.tsx";
 import { PublicRoute } from "../features/auth/components/Public.tsx";
 import { AppLayout } from "../components/AppLayout.tsx";

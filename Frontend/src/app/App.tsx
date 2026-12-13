@@ -34,7 +34,9 @@ export const App: React.FC = () => {
           },
         }}
       />
-      <RouterProvider router={router} />
+      <React.Suspense fallback={<div className="session-loading" role="status">Loading…</div>}>
+        <RouterProvider router={router} />
+      </React.Suspense>
     </div>
   );
 };

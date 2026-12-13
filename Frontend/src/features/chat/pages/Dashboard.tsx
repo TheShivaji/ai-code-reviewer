@@ -4,8 +4,8 @@ import {
   Code2, GitFork, Link2, AlertCircle,
   Terminal, Sparkles, LucideIcon
 } from 'lucide-react';
-import { AgentLoader } from '../components/AgentLoader.tsx';
-import { ReviewResult } from '../components/ReviewResult.tsx';
+const AgentLoader = React.lazy(() => import('../components/AgentLoader.tsx'));
+const ReviewResult = React.lazy(() => import('../components/ReviewResult.tsx'));
 import { createReview as createReviewAPI } from '../services/api.ts';
 import { setCurrentReview, setLoading, setError } from '../reviewSlice.ts';
 import type { RootState, AppDispatch } from '../../../app/app.store.ts';

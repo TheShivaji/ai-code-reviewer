@@ -8,7 +8,11 @@ export interface PublicRouteProps {
 
 export const PublicRoute: React.FC<PublicRouteProps> = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  const [checkingSession, setCheckingSession] = React.useState(loading);
+  React.useEffect(() => {
+    if (!loading) setCheckingSession(false);
+  }, [loading]);
+  if (checkingSession && !user) return <div className="session-loading" role="status">Checking your session…</div>;
   return !user ? <>{children}</> : <Navigate to="/dashboard" replace />;
 };
 
